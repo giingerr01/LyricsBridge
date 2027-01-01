@@ -1,138 +1,81 @@
-# LyricBridge — Development Roadmap & Architecture
+﻿# LyricsBridge Roadmap
 
-**Author:** giingerr01  
-**Package ID:** `Giingerr01.LyricBridge`  
-**Target Framework:** `netstandard2.0` (Compatible with .NET Framework 4.8 / MusicBee & Modern .NET 8/9/10+)  
+**Author:** giingerr01
+**Package ID:** `Giingerr01.LyricsBridge`
+**Targets:** `netstandard2.0` (for .NET Framework 4.8 / MusicBee) and `net10.0`
 
----
+Finish each phase before starting the next. Create folders and files only when a phase needs them.
 
-## Final Target Folder Structure
+## Phase 0: Setup
+- [ ] Create the solution, library and xUnit test project
+- [ ] Configure targets, `Nullable`, `LangVersion` and PolySharp
+- [ ] Add README, LICENSE and `.gitignore`
+- [ ] Add a GitHub Actions workflow that builds and tests
 
-```text
-LyricBridge/
-├── .github/
-│   └── workflows/
-│       ├── ci.yml                     # Automated build & unit tests on push/PR
-│       └── publish-nuget.yml          # Automated NuGet release on version tags
-├── docs/
-│   ├── providers.md                   # Supported providers, rate limits, & auth requirements
-│   └── musicbee-integration.md        # Guide for ILRepack/merging DLLs for MusicBee plugins
-├── samples/
-│   └── LyricBridge.ConsoleSample/     # Quick CLI demo app to test queries interactively
-├── src/
-│   └── LyricBridge/
-│       ├── Abstractions/
-│       │   ├── ILyricsProvider.cs     # Core contract every provider implements
-│       │   ├── ILyricsClient.cs       # Main entry point interface for consumers
-│       │   └── ILyricsCache.cs        # Pluggable caching interface (Memory/Disk)
-│       ├── Models/
-│       │   ├── TrackQuery.cs          # Input: Title, Artist, Album, Duration, ISRC
-│       │   ├── LyricsResult.cs        # Output: Plain text, Synced lines, Metadata, Source
-│       │   ├── SyncedLine.cs          # Timestamped lyric line (TimeSpan + Text + WordSync)
-│       │   ├── LyricsFormat.cs        # Enum: Plain, SyncedLrc, EnhancedLrc (Word-by-Word)
-│       │   └── ProviderFailure.cs     # Diagnostics for why a fallback provider failed
-│       ├── Pipeline/
-│       │   ├── LyricsClient.cs        # Orchestrator managing fallback chains & timeouts
-│       │   ├── LyricsClientBuilder.cs # Fluent configuration API (.AddProvider(), .UseCache())
-│       │   ├── TrackNormalizer.cs     # Strips "(Remastered)", "feat.", extra whitespace
-│       │   └── LrcParser.cs           # Parses/serializes [mm:ss.xx] and <mm:ss.xx> formats
-│       ├── Providers/
-│       │   ├── Base/
-│       │   │   └── HttpLyricsProvider.cs # Shared HttpClient helpers, User-Agent, retry logic
-│       │   ├── LrcLib/
-│       │   │   └── LrcLibProvider.cs     # Priority 1: Fast, free, synced & plain lyrics API
-│       │   ├── Genius/
-│       │   │   └── GeniusProvider.cs     # Priority 2: High coverage plain lyrics scraper
-│       │   ├── Musixmatch/
-│       │   │   └── MusixmatchProvider.cs # Priority 3: Token-based synced/plain lyrics
-│       │   ├── NetEase/
-│       │   │   └── NetEaseProvider.cs    # Priority 4: Strong Asian & global synced catalog
-│       │   └── AZLyrics/
-│       │       └── AZLyricsProvider.cs   # Priority 5: HTML fallback scraper
-│       ├── Caching/
-│       │   └── InMemoryLyricsCache.cs # Default thread-safe LRU/TTL memory cache
-│       ├── Exceptions/
-│       │   └── LyricBridgeException.cs
-│       └── LyricBridge.csproj
-├── tests/
-│   └── LyricBridge.Tests/
-│       ├── Pipeline/
-│       │   ├── TrackNormalizerTests.cs
-│       │   ├── LrcParserTests.cs
-│       │   └── FallbackOrchestratorTests.cs
-│       ├── Providers/
-│       │   ├── LrcLibTests.cs         # Mocked JSON responses + optional live integration tests
-│       │   └── GeniusTests.cs
-│       └── LyricBridge.Tests.csproj
-├── .gitignore
-├── LyricBridge.sln
-├── README.md
-└── ROADMAP.md
-```
+**Done when:** it builds for both targets with no warnings.
 
----
+## Phase 1: First working provider
+- [ ] Add `TrackQuery`, `LyricsResult` and `ILyricsProvider`
+- [ ] Add the LRCLIB provider using `/api/get`, with a proper `User-Agent`
+- [ ] Accept an `HttpClient` and a `CancellationToken`
+- [ ] Test with fake JSON responses
 
-## Development Checkpoints
+**Done when:** one real song returns lyrics and the tests pass.
 
-### Checkpoint 1: Foundation & Core Contracts
-**Goal:** Establish the architectural skeleton so any provider can be plugged in without changing core logic.
-- [ ] Initialize solution, `netstandard2.0` class library, and `xUnit` test project.
-- [ ] Configure `PolySharp`, `Nullable`, and modern `LangVersion` in `.csproj`.
-- [ ] Define `TrackQuery` (supporting `Title`, `Artist`, `Album`, `Duration`, `Isrc`, and `PreferSynced`).
-- [ ] Define `LyricsResult` and `SyncedLine` (supporting plain text, line-synced LRC, and word-synced ELRC).
-- [ ] Define `ILyricsProvider` with capability flags (`SupportsSynced`, `RequiresAuth`, `Priority`).
-- [ ] Build `LrcParser` to convert raw `.lrc` strings into structured `List<SyncedLine>` and vice versa.
-- [ ] **Milestone:** Solution compiles cleanly with zero warnings; `LrcParser` passes unit tests.
+## Phase 2: MusicBee proof
+- [ ] Reference the library from `mb_Enhanced_Lyrics`
+- [ ] Copy all required DLLs to MusicBee's `Plugins` folder
+- [ ] Add `AssemblyResolve` if a DLL fails to load
+- [ ] Connect the plugin's disk cache
 
----
+**Done when:** lyrics appear inside MusicBee and still load after a restart.
 
-### Checkpoint 2: Fallback Engine & Query Normalization
-**Goal:** Build the brain that queries providers in order, handles failures gracefully, and maximizes match accuracy.
-- [ ] Build `TrackNormalizer` to clean dirty metadata (e.g., `"Song Name (2011 Remaster) [feat. Artist]"` $\rightarrow$ `"Song Name"`).
-- [ ] Implement `LyricsClient` & `LyricsClientBuilder` (fluent builder pattern).
-- [ ] Implement **Sequential Fallback Strategy** (try Provider A $\rightarrow$ if null/error/plain-only when synced requested $\rightarrow$ try Provider B).
-- [ ] Implement **Duration Validation** (reject false-positive matches if track duration differs by more than $\pm 3$ seconds).
-- [ ] Implement **Aggregated Diagnostics** (return list of `ProviderFailure` reasons if all providers fail).
-- [ ] Add `CancellationToken` and per-provider timeout support.
-- [ ] **Milestone:** Mocked unit tests prove the pipeline falls back automatically on timeouts, HTTP 404s, and duration mismatches.
+## Phase 3: Parsing and matching
+- [ ] Add `SyncedLine` and `LrcParser` (line and word timestamps)
+- [ ] Add `TrackNormalizer` for "(Remastered)" and "feat."
+- [ ] Try the original title first, then the cleaned one
+- [ ] Add LRCLIB `/api/search` as a backup
+- [ ] Reject results whose duration differs by more than 3 seconds, when duration is known
 
----
+**Done when:** your own list of test songs returns the correct versions.
 
-### Checkpoint 3: First Wave of Providers (API-First)
-**Goal:** Get real lyrics flowing end-to-end using reliable JSON APIs before tackling fragile HTML scrapers.
-- [ ] Create `HttpLyricsProvider` base class (injectable `HttpClient`, proper `User-Agent` headers, safe JSON deserialization).
-- [ ] **Provider 1 — LRCLIB (`LrcLibProvider`):** Implement exact match (`/api/get`) and fuzzy search fallback (`/api/search`).
-- [ ] **Provider 2 — NetEase Cloud Music (`NetEaseProvider`):** Implement search + lyric endpoint for synced LRC & translations.
-- [ ] Build `samples/LyricBridge.ConsoleSample` to test real songs interactively.
-- [ ] **Milestone:** Fetch both synced and plain lyrics for real tracks from the CLI sample app.
+## Phase 4: Fallback and errors
+- [ ] Add `LyricsClient`, trying providers in order
+- [ ] Add a timeout for each provider
+- [ ] If synced lyrics are preferred, keep a plain result as a backup while looking further
+- [ ] Record why each provider failed
+- [ ] On HTTP 429 ("too many requests"), wait before using that provider again
 
----
+**Done when:** fake providers prove that timeouts, errors and wrong matches fall through correctly.
 
-### Checkpoint 4: Second Wave of Providers (Web Scrapers & Token APIs)
-**Goal:** Expand catalog coverage to match commercial players by adding HTML scrapers and token-based providers.
-- [ ] **Provider 3 — Genius (`GeniusProvider`):** Implement search API/scrape + `HtmlAgilityPack` DOM parsing for plain lyrics.
-- [ ] **Provider 4 — Musixmatch (`MusixmatchProvider`):** Implement anonymous user-token acquisition, token caching, and subtitle/richsync fetching.
-- [ ] **Provider 5 — AZLyrics (`AZLyricsProvider`):** Implement HTML scraping with polite rate-limiting/delays to prevent IP blocks.
-- [ ] Add **Smart Upgrade Fallback** (e.g., if LRCLIB has no synced lyrics, check Musixmatch for synced; if none exist anywhere, return Genius plain lyrics).
-- [ ] **Milestone:** High hit-rate across mainstream, indie, and international tracks.
+## Phase 5: First public preview
+- [ ] Write a quick-start guide and a guide for adding providers
+- [ ] Add a small console sample
+- [ ] Publish version `0.1.0` to NuGet
 
----
+**Done when:** someone else can use it from the README alone.
 
-### Checkpoint 5: Resilience, Caching & Performance
-**Goal:** Make the library production-ready for desktop apps like MusicBee where speed and rate-limit safety matter.
-- [ ] Implement `ILyricsCache` and default `InMemoryLyricsCache` (cache hits *and* negative hits so missing tracks aren't spammed).
-- [ ] Add optional **Parallel Race Mode** (query top 2 providers simultaneously and pick the highest-scoring match).
-- [ ] Implement **Circuit Breaker / Cooldown** (temporarily skip a provider for $N$ minutes if it returns HTTP 429 Too Many Requests or 403 Forbidden).
-- [ ] Add fuzzy string matching score (Levenshtein / Jaro-Winkler) to rank search results accurately.
-- [ ] **Milestone:** Repeated queries resolve in `<1ms` from cache; rate-limited providers automatically back off without slowing down the pipeline.
+## Phase 6: More providers (one at a time)
+- [ ] Check each service's terms and available official API first
+- [ ] Consider NetEase, Genius, Musixmatch and AZLyrics
+- [ ] Skip any that require bypassing access controls
+- [ ] Add `HtmlAgilityPack` only if a permitted provider needs HTML parsing
 
----
+**Done when:** each added provider has tests and documented limits.
 
-### Checkpoint 6: MusicBee Integration & NuGet Release (Finish Line)
-**Goal:** Package the library for public consumption on NuGet and verify seamless integration in a `.NET Framework 4.8` MusicBee plugin.
-- [ ] Test `LyricBridge.dll` inside a `.NET Framework 4.8` MusicBee plugin (`mb_Enhanced_Lyrics` or test plugin).
-- [ ] Document `ILRepack` / single-DLL bundling steps in `docs/musicbee-integration.md`.
-- [ ] Write comprehensive `README.md` with quickstart code snippets, provider table, and custom provider guide.
-- [ ] Set up GitHub Actions CI (`ci.yml`) to run tests on every commit.
-- [ ] Configure NuGet packaging (`SymbolPackageFormat=snupkg`, XML doc comments) and publish `Giingerr01.LyricBridge` `v1.0.0`.
-- [ ] **Milestone:** `dotnet add package Giingerr01.LyricBridge` works out-of-the-box in both `.NET 4.8` and `.NET 8+` projects.
+## Phase 7: Only if needed
+- [ ] In-memory cache, with "not found" entries that expire
+- [ ] Fuzzy match scoring
+- [ ] Builder-style configuration
+- [ ] Querying two providers at once
+- [ ] Single-DLL bundling with ILRepack
+
+**Done when:** each addition solves a problem you have actually seen.
+
+## Phase 8: Version 1.0
+- [ ] Review public names and types
+- [ ] Add XML documentation and symbol packages
+- [ ] Automate NuGet publishing from version tags
+- [ ] Retest on .NET Framework 4.8 and .NET 10
+
+**Done when:** people have used the preview and the public API has stopped changing.

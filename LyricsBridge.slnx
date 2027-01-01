@@ -1,8 +1,8 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/LyricBridge/LyricBridge.csproj" />
+    <Project Path="src/LyricsBridge/LyricsBridge.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/LyricBridge.Tests/LyricBridge.Tests.csproj" />
+    <Project Path="tests/LyricsBridge.Tests/LyricsBridge.Tests.csproj" />
   </Folder>
 </Solution>
